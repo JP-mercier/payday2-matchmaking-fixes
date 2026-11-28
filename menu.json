@@ -1,0 +1,65 @@
+{
+	"menu_id" : "matchmaking_fixes_options",
+	"parent_menu_id" : "blt_options",
+	"title" : "mmf_menu_title",
+	"description" : "mmf_menu_desc",
+	"items" : [
+		{
+			"type" : "toggle",
+			"id" : "mmf_hide_full",
+			"title" : "mmf_hide_full_title",
+			"description" : "mmf_hide_full_desc",
+			"callback" : "mmf_callback_toggle",
+			"value" : "HIDE_FULL_LOBBIES",
+			"default_value" : true
+		},
+		{
+			"type" : "toggle",
+			"id" : "mmf_better_quickplay",
+			"title" : "mmf_better_quickplay_title",
+			"description" : "mmf_better_quickplay_desc",
+			"callback" : "mmf_callback_toggle",
+			"value" : "BETTER_QUICKPLAY",
+			"default_value" : true
+		},
+		{
+			"type" : "multiple_choice",
+			"id" : "mmf_quickplay_prefer",
+			"title" : "mmf_quickplay_prefer_title",
+			"description" : "mmf_quickplay_prefer_desc",
+			"callback" : "mmf_callback_prefer",
+			"items" : [
+				"mmf_prefer_heist",
+				"mmf_prefer_briefing",
+				"mmf_prefer_any"
+			],
+			"value" : "QUICKPLAY_PREFER_INDEX",
+			"default_value" : 1
+		},
+		{
+			"type" : "toggle",
+			"id" : "mmf_avoid_kicked",
+			"title" : "mmf_avoid_kicked_title",
+			"description" : "mmf_avoid_kicked_desc",
+			"callback" : "mmf_callback_toggle",
+			"value" : "AVOID_KICKED_HOSTS",
+			"default_value" : true
+		},
+		{
+			"type" : "button",
+			"id" : "mmf_forget_bans",
+			"title" : "mmf_forget_bans_title",
+			"description" : "mmf_forget_bans_desc",
+			"callback" : "mmf_callback_forget_bans"
+		},
+		{
+			"type" : "toggle",
+			"id" : "mmf_friends_cache",
+			"title" : "mmf_friends_cache_title",
+			"description" : "mmf_friends_cache_desc",
+			"callback" : "mmf_callback_toggle",
+			"value" : "FRIENDS_CACHE",
+			"default_value" : true
+		}
+	]
+}
