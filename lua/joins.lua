@@ -21,10 +21,14 @@
 dofile(ModPath .. "lua/settings.lua")
 local MMF = MatchmakingFixes
 
--- Network Crash Guards up to 1.10 had both fixes. If such a copy is loaded, it does them.
-local function old_crash_guards()
+-- Network Crash Guards up to 1.10 had both fixes. If such a copy is loaded, it does them
+-- (refusals only while its handle_join_denials switch is on; the reasons had no switch).
+local function old_crash_guards(refusals)
 	local ncg = rawget(_G, "NetworkCrashGuards")
-	return ncg ~= nil and ncg.handle_join_denials ~= nil
+	if ncg == nil or ncg.handle_join_denials == nil then
+		return false
+	end
+	return not refusals or ncg.handle_join_denials == true
 end
 
 ---------------------------------------------------------------------------------------------
@@ -64,7 +68,7 @@ if RequiredScript == "lib/network/base/clientnetworksession" and ClientNetworkSe
 
 		-- Vanilla took the callback (it does for every reply) but kept the host peer.
 		if MMF.JOIN_REFUSALS and cb and server_peer and self._cb_find_game == nil and self._server_peer == server_peer
-			and not old_crash_guards() then
+			and not old_crash_guards(true) then
 			local ok, err = pcall(finish_refused_join, self, reply, cb, server_peer)
 			if not ok then
 				MMF.log("join refusal handling failed: " .. tostring(err))
@@ -161,7 +165,7 @@ if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and Netwo
 		end
 		local ok, _, host_id = pcall(handler.get_server_details, handler)
 		local own_ok, own_id = pcall(dm.user_id, dm)
-		if ok and own_ok and host_id ~= nil and own_id ~= nil and tostring(host_id) == tostring(own_id) then
+		if ok and own_ok and host_id ~= nil and own_id ~= nil and tostring(own_id) ~= "" and tostring(host_id) == tostring(own_id) then
 			return host_id
 		end
 	end

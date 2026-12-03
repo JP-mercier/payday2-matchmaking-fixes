@@ -22,11 +22,6 @@ MMF.MENU_KEYS = {
 }
 MMF.PREFER_CHOICES = { "heist", "briefing", "any" }
 
--- Hosts that banned us are remembered across game restarts for this long (a host's ban list
--- is permanent until they clear it). Kicks are only remembered until the game closes.
-MMF.BAN_MEMORY_DAYS = 30
-MMF.BAN_MEMORY_MAX = 500
-
 local function read_json(path)
 	local f = io.open(path, "r")
 	if not f then
@@ -68,6 +63,10 @@ if not MMF._settings_loaded then
 
 	-- Quickplay skips hosts that kicked you (until the game closes) or banned you (saved).
 	MMF.AVOID_KICKED_HOSTS = true
+	-- Hosts that banned us are remembered across game restarts for this long (a host's ban
+	-- list is permanent until they clear it). Kicks are only remembered until the game closes.
+	MMF.BAN_MEMORY_DAYS = 30
+	MMF.BAN_MEMORY_MAX = 500
 
 	-- Friends: CrimeNet checks every listed lobby's host against your friends list, and vanilla
 	-- fetches the whole list for each check. The list is kept for FRIENDS_CACHE_SECONDS instead.
@@ -116,15 +115,10 @@ end
 
 -- Session state lives in Global: a level or lobby load rebuilds the Lua state, Global survives.
 function MMF.state()
-	local G = rawget(_G, "Global")
-	if not G then
-		MMF._fallback_state = MMF._fallback_state or {}
-		G = { matchmaking_fixes = MMF._fallback_state }
-	end
-	local s = G.matchmaking_fixes
+	local s = Global.matchmaking_fixes
 	if not s then
 		s = {}
-		G.matchmaking_fixes = s
+		Global.matchmaking_fixes = s
 	end
 	s.avoid_rooms = s.avoid_rooms or {}
 	s.avoid_owners = s.avoid_owners or {}
@@ -142,8 +136,20 @@ function MMF.open_slots()
 	return mm and mm.OPEN_SLOTS or (tweak_data and tweak_data.max_players) or 4
 end
 
+-- Full-lobby checks assume every lobby has the same 4 slots as ours. With BigLobby (or any
+-- mod that changes the slot count) each host picks its own lobby size, so they step aside.
+function MMF.fixed_slots()
+	return MMF.open_slots() == 4 and rawget(_G, "BigLobbyGlobals") == nil
+end
+
+-- "Hide full lobbies" (CrimeNet, server list, join checks). Quickplay skips full lobbies
+-- whenever MMF.fixed_slots() holds.
+function MMF.full_checks()
+	return MMF.HIDE_FULL_LOBBIES and MMF.fixed_slots()
+end
+
 local function now_seconds()
-	return os and os.time and os.time() or 0
+	return os.time()
 end
 
 -- Saved bans: { [host id] = time banned }. Read once per game, kept in Global.
@@ -155,7 +161,7 @@ function MMF:bans()
 		local cutoff = now_seconds() - self.BAN_MEMORY_DAYS * 86400
 		if data then
 			for id, t in pairs(data) do
-				if type(t) == "number" and (t >= cutoff or now_seconds() == 0) then
+				if type(t) == "number" and t >= cutoff then
 					s.bans[tostring(id)] = t
 				end
 			end

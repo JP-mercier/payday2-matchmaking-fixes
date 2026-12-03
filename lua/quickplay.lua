@@ -1,9 +1,12 @@
 -- Quickplay (CrimeNetManager:join_quick_play_game), rewritten.
 --
 -- Vanilla problems:
---   * it searches with no filters at all but keeps the Maximum servers count (30 by default),
---     so it gets 30 lobbies of any difficulty and state, then throws most away (wrong
---     difficulty, stealth/loud, mutators, host level...). It often finds nothing.
+--   * it searches without your CrimeNet filters or its own settings (only the game version
+--     and mod filters apply) but keeps the Maximum servers count (30 by default), so it gets
+--     30 lobbies of any difficulty and state, then throws most away (wrong difficulty,
+--     stealth/loud, mutators, host level...). It often finds nothing.
+--   * CrimeNet's own refresh (every 5 s) can replace its search callback while it waits, and
+--     the click then does nothing.
 --   * it picks the first match in table order (no order at all), never looking at the lobby
 --     state or player count, and can pick a full lobby.
 --   * its "already tried" list is the saved quickplay settings table itself: every pick is
@@ -53,6 +56,7 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 
 		local function f(info)
 			mm:search_lobby_done()
+			self._refresh_server_t = Application:time() + (self._REFRESH_SERVERS_TIME or 5)
 
 			self._global.quickplay = self._global.quickplay or {}
 			clean_saved_history(self._global.quickplay)
@@ -123,7 +127,7 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 				end
 
 				local players = numbers and tonumber(numbers[5]) or 0
-				if not skip and players >= slots then
+				if not skip and MMF.fixed_slots() and players >= slots then
 					skip = skip_for("full")
 				end
 				if not skip and MMF:is_avoided(room.room_id, room.owner_id) then
@@ -206,8 +210,10 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 		-- Vanilla searches with no filters (search_lobby(nil, true)). Instead, run a filtered
 		-- search with only what quickplay itself requires, so the backend sends usable lobbies:
 		-- standard game mode (no Crime Spree / Holdout), the quickplay difficulty, host level at
-		-- least the quickplay minimum, and (added by matchmaking.lua) not full. Your CrimeNet
-		-- filters are swapped out for the duration of the call and put back right after.
+		-- least the quickplay minimum, and not full. Your CrimeNet filters (difficulty, state,
+		-- contract, tactic, job level, game mode...) are swapped out for the duration of the
+		-- call and put back right after; the filters vanilla always applies (game version,
+		-- mods, One Down, distance) stay.
 		local gs = Global.game_settings
 		local quickplay = self._global.quickplay or {}
 		local difficulty = quickplay.difficulty
@@ -222,6 +228,9 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 		if min_host_level > 0 then
 			filters.owner_level = { key = "owner_level", value = min_host_level, comparision_type = "equalto_or_greater_than" }
 		end
+		if MMF.fixed_slots() then
+			filters.num_players = { key = "num_players", value = MMF.open_slots() - 1, comparision_type = "equalto_less_than" }
+		end
 
 		local saved = {
 			count = mm._lobby_return_count,
@@ -234,6 +243,9 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 		gs.gamemode_filter = GamemodeStandard and GamemodeStandard.id or gs.gamemode_filter
 		gs.search_appropriate_jobs = false
 		MMF._quickplay_search = true -- other mods' search hooks (Stealth Heist Filter) stay out
+		-- Hold CrimeNet's 5 s refresh until the result is in (f puts it back), so it can't
+		-- take over the search callback.
+		self._refresh_server_t = Application:time() + 15
 
 		mm:search_lobby(nil, false)
 
