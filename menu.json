@@ -60,6 +60,24 @@
 			"callback" : "mmf_callback_toggle",
 			"value" : "FRIENDS_CACHE",
 			"default_value" : true
+		},
+		{
+			"type" : "toggle",
+			"id" : "mmf_join_refusals",
+			"title" : "mmf_join_refusals_title",
+			"description" : "mmf_join_refusals_desc",
+			"callback" : "mmf_callback_toggle",
+			"value" : "JOIN_REFUSALS",
+			"default_value" : true
+		},
+		{
+			"type" : "toggle",
+			"id" : "mmf_join_reasons",
+			"title" : "mmf_join_reasons_title",
+			"description" : "mmf_join_reasons_desc",
+			"callback" : "mmf_callback_toggle",
+			"value" : "JOIN_REASONS",
+			"default_value" : true
 		}
 	]
 }

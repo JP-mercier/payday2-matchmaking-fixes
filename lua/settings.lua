@@ -17,6 +17,8 @@ MMF.MENU_KEYS = {
 	"QUICKPLAY_PREFER",
 	"AVOID_KICKED_HOSTS",
 	"FRIENDS_CACHE",
+	"JOIN_REFUSALS",
+	"JOIN_REASONS",
 }
 MMF.PREFER_CHOICES = { "heist", "briefing", "any" }
 
@@ -71,6 +73,13 @@ if not MMF._settings_loaded then
 	-- fetches the whole list for each check. The list is kept for FRIENDS_CACHE_SECONDS instead.
 	MMF.FRIENDS_CACHE = true
 	MMF.FRIENDS_CACHE_SECONDS = 10
+
+	-- Join failures (lua/joins.lua). JOIN_REFUSALS: when the host refuses the join (game started,
+	-- lobby full, banned...), leave and show why; vanilla ignores the refusal and stays stuck in
+	-- the lobby. JOIN_REASONS: say why joining a lobby failed instead of only "Failed joining
+	-- game", and leave lobbies that list your own account as host at once.
+	MMF.JOIN_REFUSALS = true
+	MMF.JOIN_REASONS = true
 
 	MMF._mod_path = ModPath
 

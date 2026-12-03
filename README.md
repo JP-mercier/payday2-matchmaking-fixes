@@ -1,6 +1,6 @@
 # Matchmaking Fixes
 
-SuperBLT mod for PAYDAY 2. Fixes in the lobby search, quickplay and friend checks. Everything is local: nothing extra is sent to other players, and other players need nothing.
+SuperBLT mod for PAYDAY 2. Fixes in the lobby search, quickplay, joining and friend checks. Everything is local: nothing extra is sent to other players, and other players need nothing.
 
 ## Requirements
 
@@ -42,6 +42,28 @@ The old tried-list entries are removed from the saved settings the first time qu
 
 A kick counts when the host sends `kick_peer` for you with reason 0 (kicked) or 6 (banned), or answers a join with BANNED. Removals for a lost connection or a failed authentication don't count. Kicks are remembered until the game closes. Bans are saved to `mods/saves/matchmaking_fixes_bans.json` for 30 days, since a host's ban list keeps you out of their lobbies anyway.
 
+### Join refusals
+
+Hosts refuse a join (game started, lobby full, banned, level too low...) with `join_request_reply`. Vanilla `ClientNetworkSession:on_join_request_reply` only handles OK, FAILED_CONNECT, AUTH_FAILED and ALREADY_JOINED. For any other answer it clears the join callback and the 20 s join timeout but never drops the host: no message shows, Cancel does nothing, and you stay in the host's lobby until the link times out (17-33 s). Every other join fails meanwhile with `EOS_Lobby_PresenceLobbyExists`.
+
+Here the host is dropped and the answer goes to the join callback, as vanilla already does for the same codes in `on_auth_request_received`: the matching vanilla message shows and the lobby is left. This is also what lets a BANNED answer reach the ban memory above.
+
+### Failed joins
+
+Vanilla `NetworkMatchMakingSTEAM:join_server` shows "Failed joining game" for every result of `Steam:join_lobby` except success. Here:
+
+| Result | Shown |
+|---|---|
+| `EOS_Lobby_TooManyPlayers` | vanilla "lobby is full" |
+| `EOS_NotFound` | vanilla "lobby no longer exists" |
+| `EOS_Lobby_NoPermission` | "This lobby won't let you in" (usually you were kicked from it) |
+| `EOS_Lobby_PresenceLobbyExists` | "You're still in your previous lobby" (Epic keeps the last lobby for 10-90 s); the previous lobby is also left once more |
+| anything else | "Failed joining game" plus the error code |
+
+A lobby that lists your own Epic account as its host (an Epic glitch, often right after a game update) makes the game handshake with itself and always time out after 20 s, then blocks other joins. It is left at once with a message instead.
+
+Leaving a lobby right after joining it does nothing unless its callbacks were set up first (no `LeavingLobby` in the EOS SDK log, `PresenceLobbyExists` until a restart). Vanilla always calls `setup_callbacks` after a join, so the mod does the same, with empty callbacks, before leaving.
+
 ### Friend checks
 
 CrimeNet asks "is this host my friend?" for every lobby it lists, every refresh (about every 5 s), and the server list items ask again. Vanilla `NetworkAccountSTEAM:is_player_friend` fetches your whole friends list (`Steam:friends()`, which goes to the platform layer) for each of those checks. The list is now fetched at most once every 10 s and looked up by id. Measured with 380 friends: one fetch takes about 4 ms, so with 40 lobbies listed, vanilla spends about 160 ms on friend checks per CrimeNet refresh, every 5 seconds. With a long friends list, this is likely part of the slowdowns players with many friends report. Once a minute, the BLT log shows how many friend checks reused the list.
@@ -55,6 +77,8 @@ In game under **Options > Mod Options > Matchmaking Fixes** (saved to `mods/save
 - **Quickplay prefers**: In heist (default: heists already running), Briefing (lobbies that haven't started), or Any.
 - **Skip hosts who kicked or banned you** (on), and a **Forget kicks and bans** button.
 - **Keep the friends list** (on)
+- **Leave when the host refuses** (on)
+- **Say why a join failed** (on), which includes leaving self-hosted lobbies
 
 `lua/settings.lua` also has `QUICKPLAY_FETCH` (200) and `FRIENDS_CACHE_SECONDS` (10); a `local_settings.lua` next to `mod.txt` can change them without editing the file.
 
@@ -65,12 +89,15 @@ Lines start with `[Matchmaking Fixes]` in the BLT log (`mods/logs/`):
 - `lobby search: 30 lobbies returned, 0 full (hidden)`: printed when the numbers change.
 - `quickplay: 38 lobbies returned, 34 match (host level 89-100, sm_wish); skipped: 3 full, 1 not joinable; joining <host> (in heist, 3/4 players)`
 - `quickplay will skip host <id> / lobby <id> (banned us, saved)`
+- `join refused by host <name> (<id>): GAME_STARTED (reply 3); left the lobby instead of waiting for the link to time out`
+- `lobby join failed (EOS_Lobby_TooManyPlayers): showed "lobby is full" instead of "Failed joining game"`
 - `friends: 380 friends, list fetched in 4.0 ms; kept for 10s`, then once a minute: `friends: 380 friends, list fetched 6 times in 60s (4.0 ms each); 540 friend checks used the kept list`
 
 ## Compatibility
 
-- Wraps `NetworkMatchMakingSTEAM:search_lobby`, `is_server_ok`, `join_server_with_check`, `join_server` and `_call_callback`, `NetworkAccountSTEAM:is_player_friend` and `get_friend_user`, `ConnectionNetworkHandler:kick_peer` and `MenuManager:show_peer_banned_dialog`, and calls the originals. Other mods that wrap them still run.
+- Wraps `NetworkMatchMakingSTEAM:search_lobby`, `is_server_ok`, `join_server_with_check`, `join_server` and `_call_callback`, `NetworkAccountSTEAM:is_player_friend` and `get_friend_user`, `ConnectionNetworkHandler:kick_peer`, `ClientNetworkSession:on_join_request_reply` and `MenuManager:show_peer_banned_dialog`, and calls the originals. During `join_server` it swaps `Steam.join_lobby` and `MenuManager.show_failed_joining_dialog` for the duration of the call only. Other mods that wrap them still run.
 - Replaces `CrimeNetManager:join_quick_play_game` (with `BETTER_QUICKPLAY` on). A mod that also replaces quickplay wins or loses depending on load order.
+- Network Crash Guards 1.10 and older had the join refusal and failed join fixes. If such a copy is installed, it handles them and this mod steps aside; Network Crash Guards 2.0.0 no longer has them.
 - Works alongside BeardLib's custom map filter and VanillaHUD Plus's server list.
 - Quickplay's search runs through `search_lobby` with `MatchmakingFixes._quickplay_search` set to true for the duration of the call. A mod that changes lobby searches (for example to filter heists) can check it and leave quickplay's search alone.
 

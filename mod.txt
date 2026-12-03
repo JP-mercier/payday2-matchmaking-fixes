@@ -1,8 +1,8 @@
 {
 	"name" : "Matchmaking Fixes",
-	"description" : "Fixes in the lobby search and quickplay. Full lobbies are hidden (and joining one shows 'lobby full' instead of a failed join). Quickplay searches 200 lobbies instead of 30, only asks for lobbies it can use, prefers lobbies you haven't tried, heists already running and lobbies with more players, and skips hosts who kicked or banned you this session. Friend checks reuse a cached friends list instead of fetching the whole list for every lobby. Settings under Options > Mod Options > Matchmaking Fixes.",
+	"description" : "Fixes in the lobby search, quickplay and joining. Full lobbies are hidden (and joining one shows 'lobby full' instead of a failed join). Quickplay searches 200 lobbies instead of 30, only asks for lobbies it can use, prefers lobbies you haven't tried, heists already running and lobbies with more players, and skips hosts who kicked or banned you this session. When a host refuses your join, it leaves and shows why instead of staying stuck in the lobby, and a failed join says why (full, gone, not allowed in, still in your previous lobby) instead of only 'Failed joining game'. Friend checks reuse a cached friends list instead of fetching the whole list for every lobby. Settings under Options > Mod Options > Matchmaking Fixes.",
 	"author" : "jpmercier",
-	"version" : "1.0.0",
+	"version" : "1.1.0",
 	"blt_version" : 2,
 	"color" : "0.4 0.7 1",
 	"hooks" : [
@@ -25,6 +25,14 @@
 		{
 			"hook_id" : "lib/managers/menumanagerdialogs",
 			"script_path" : "lua/kicks.lua"
+		},
+		{
+			"hook_id" : "lib/network/base/clientnetworksession",
+			"script_path" : "lua/joins.lua"
+		},
+		{
+			"hook_id" : "lib/network/matchmaking/networkmatchmakingsteam",
+			"script_path" : "lua/joins.lua"
 		},
 		{
 			"hook_id" : "lib/managers/menumanager",

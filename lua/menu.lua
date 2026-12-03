@@ -8,6 +8,8 @@ local TOGGLES = {
 	mmf_better_quickplay = "BETTER_QUICKPLAY",
 	mmf_avoid_kicked = "AVOID_KICKED_HOSTS",
 	mmf_friends_cache = "FRIENDS_CACHE",
+	mmf_join_refusals = "JOIN_REFUSALS",
+	mmf_join_reasons = "JOIN_REASONS",
 }
 
 local function prefer_index()
@@ -22,7 +24,7 @@ end
 Hooks:Add("LocalizationManagerPostInit", "MatchmakingFixesLocalization", function(loc)
 	loc:add_localized_strings({
 		mmf_menu_title = "Matchmaking Fixes",
-		mmf_menu_desc = "Lobby search, quickplay and friend list fixes.",
+		mmf_menu_desc = "Lobby search, quickplay, join and friend list fixes.",
 		mmf_hide_full_title = "Hide full lobbies",
 		mmf_hide_full_desc = "Full lobbies are left out of CrimeNet and the server list. Joining one from an invite or the Social Hub shows \"lobby is full\" instead of trying.",
 		mmf_better_quickplay_title = "Better quickplay",
@@ -38,6 +40,10 @@ Hooks:Add("LocalizationManagerPostInit", "MatchmakingFixesLocalization", functio
 		mmf_forget_bans_desc = "Clears the hosts quickplay skips.",
 		mmf_friends_cache_title = "Keep the friends list",
 		mmf_friends_cache_desc = "CrimeNet checks every lobby's host against your friends list. Vanilla fetches the whole list for each check; this keeps it for 10 seconds instead.",
+		mmf_join_refusals_title = "Leave when the host refuses",
+		mmf_join_refusals_desc = "When a host refuses your join (game started, lobby full, banned...), vanilla shows nothing and stays stuck in that lobby for up to 30 s, and every other join fails meanwhile. This leaves right away and shows why.",
+		mmf_join_reasons_title = "Say why a join failed",
+		mmf_join_reasons_desc = "Shows the real reason (lobby full, lobby gone, not allowed in, still in your previous lobby, or the error code) instead of only \"Failed joining game\". Lobbies that list your own account as host (an Epic glitch) are left at once.",
 		mmf_forgot_title = "Matchmaking Fixes",
 		mmf_forgot_text = "Kicks and bans forgotten.",
 	})
@@ -77,6 +83,8 @@ Hooks:Add("MenuManagerInitialize", "MatchmakingFixesMenu", function(menu_manager
 		QUICKPLAY_PREFER_INDEX = prefer_index(),
 		AVOID_KICKED_HOSTS = MMF.AVOID_KICKED_HOSTS,
 		FRIENDS_CACHE = MMF.FRIENDS_CACHE,
+		JOIN_REFUSALS = MMF.JOIN_REFUSALS,
+		JOIN_REASONS = MMF.JOIN_REASONS,
 	}
 	MenuHelper:LoadFromJsonFile(MMF._mod_path .. "menu.json", MMF, values)
 end)
