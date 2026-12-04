@@ -19,7 +19,10 @@
 -- would handshake with itself and always time out after 20 s) is left at once.
 
 dofile(ModPath .. "lua/settings.lua")
-local MMF = MatchmakingFixes
+local LJF = LobbyJoinFixes
+if LJF.STEP_ASIDE then
+	return -- the old Matchmaking Fixes copy is running this session (see settings.lua)
+end
 
 -- Network Crash Guards up to 1.10 had both fixes. If such a copy is loaded, it does them
 -- (refusals only while its handle_join_denials switch is on; the reasons had no switch).
@@ -35,8 +38,8 @@ end
 -- Refusals
 
 if RequiredScript == "lib/network/base/clientnetworksession" and ClientNetworkSession
-	and not ClientNetworkSession._matchmaking_fixes_joins then
-	ClientNetworkSession._matchmaking_fixes_joins = true
+	and not ClientNetworkSession._lobby_join_fixes_joins then
+	ClientNetworkSession._lobby_join_fixes_joins = true
 
 	local VANILLA_HANDLED = { OK = true, FAILED_CONNECT = true, AUTH_FAILED = true, ALREADY_JOINED = true }
 
@@ -54,7 +57,7 @@ if RequiredScript == "lib/network/base/clientnetworksession" and ClientNetworkSe
 		if VANILLA_HANDLED[name] then
 			return
 		end
-		MMF.log(string.format("join refused by host %s (%s): %s (reply %s); left the lobby instead of waiting for the link to time out",
+		LJF.log(string.format("join refused by host %s (%s): %s (reply %s); left the lobby instead of waiting for the link to time out",
 			tostring(server_peer:name()), tostring(server_peer:account_id()), tostring(name or "unknown code"), tostring(reply)))
 		session:remove_peer(server_peer, 1)
 		cb(name or "FAILED_CONNECT")
@@ -67,11 +70,11 @@ if RequiredScript == "lib/network/base/clientnetworksession" and ClientNetworkSe
 		local results = { on_join_request_reply(self, reply, ...) }
 
 		-- Vanilla took the callback (it does for every reply) but kept the host peer.
-		if MMF.JOIN_REFUSALS and cb and server_peer and self._cb_find_game == nil and self._server_peer == server_peer
+		if LJF.JOIN_REFUSALS and cb and server_peer and self._cb_find_game == nil and self._server_peer == server_peer
 			and not old_crash_guards(true) then
 			local ok, err = pcall(finish_refused_join, self, reply, cb, server_peer)
 			if not ok then
-				MMF.log("join refusal handling failed: " .. tostring(err))
+				LJF.log("join refusal handling failed: " .. tostring(err))
 			end
 		end
 
@@ -83,8 +86,8 @@ end
 -- Reasons
 
 if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and NetworkMatchMakingSTEAM
-	and not NetworkMatchMakingSTEAM._matchmaking_fixes_joins then
-	NetworkMatchMakingSTEAM._matchmaking_fixes_joins = true
+	and not NetworkMatchMakingSTEAM._lobby_join_fixes_joins then
+	NetworkMatchMakingSTEAM._lobby_join_fixes_joins = true
 
 	-- Runs fn with tbl[key] = value, then restores the field (nil if it came from the class).
 	-- Not wrapped in pcall: a Lua error crashes the game anyway, and this keeps the original stack
@@ -118,7 +121,7 @@ if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and Netwo
 
 	-- Last lobby joined through join_server. Global survives the Lua reload between menu and heist.
 	local function last_lobby()
-		local s = MMF.state()
+		local s = LJF.state()
 		return s.last_joined_lobby
 	end
 
@@ -148,7 +151,7 @@ if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and Netwo
 			end
 		elseif result:find("PresenceLobbyExists", 1, true) then
 			return "still in previous lobby", function()
-				MMF.log("still in previous lobby: " .. leave_previous_lobby())
+				LJF.log("still in previous lobby: " .. leave_previous_lobby())
 				show_dialog("You're still in your previous lobby: Epic hasn't released it yet (usually 10-90 s). Try again in a moment.")
 			end
 		end
@@ -174,7 +177,7 @@ if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and Netwo
 		local data_ok, data = pcall(handler.get_lobby_data, handler)
 		data = data_ok and type(data) == "table" and data or {}
 		local ok, err = really_leave(handler)
-		MMF.log(string.format("lobby %s lists our own id %s as host (owner %s / %s, owner_matchmaking_userid %s): %s",
+		LJF.log(string.format("lobby %s lists our own id %s as host (owner %s / %s, owner_matchmaking_userid %s): %s",
 			tostring(room_id), tostring(host_id), tostring(data.owner_name), tostring(data.owner_id),
 			tostring(data.owner_matchmaking_userid), ok and "left it at once" or ("leave failed: " .. tostring(err))))
 		managers.system_menu:close("join_server")
@@ -184,7 +187,7 @@ if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and Netwo
 	local function handle_result(inner, room_id, result, ...)
 		local handler = (...)
 		if result == "success" then
-			MMF.state().last_joined_lobby = { room_id = room_id, handler = handler }
+			LJF.state().last_joined_lobby = { room_id = room_id, handler = handler }
 			local host_id = handler and self_host_id(handler)
 			if host_id then
 				return abort_self_hosted(room_id, handler, host_id)
@@ -200,10 +203,10 @@ if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and Netwo
 		local label, show = dialog_for(result)
 		local vanilla_show = menu.show_failed_joining_dialog
 		local function show_reason()
-			MMF.log(string.format("lobby join failed (%s): showed \"%s\" instead of \"Failed joining game\"", tostring(result), label))
+			LJF.log(string.format("lobby join failed (%s): showed \"%s\" instead of \"Failed joining game\"", tostring(result), label))
 			local ok, err = pcall(show, menu)
 			if not ok then
-				MMF.log("join failure dialog failed: " .. tostring(err))
+				LJF.log("join failure dialog failed: " .. tostring(err))
 				vanilla_show(menu)
 			end
 		end
@@ -213,7 +216,7 @@ if RequiredScript == "lib/network/matchmaking/networkmatchmakingsteam" and Netwo
 	local join_server = NetworkMatchMakingSTEAM.join_server
 	function NetworkMatchMakingSTEAM:join_server(room_id, ...)
 		local steam = rawget(_G, "Steam")
-		if not MMF.JOIN_REASONS or old_crash_guards() or type(steam) ~= "table" or type(steam.join_lobby) ~= "function" then
+		if not LJF.JOIN_REASONS or old_crash_guards() or type(steam) ~= "table" or type(steam.join_lobby) ~= "function" then
 			return join_server(self, room_id, ...)
 		end
 

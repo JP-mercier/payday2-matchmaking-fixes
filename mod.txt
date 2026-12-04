@@ -1,8 +1,8 @@
 {
-	"name" : "Matchmaking Fixes",
-	"description" : "Fixes in the lobby search, quickplay and joining. Full lobbies are hidden (and joining one shows 'lobby full' instead of a failed join); this steps aside with BigLobby. Quickplay searches 200 lobbies instead of 30, only asks for lobbies it can use, prefers lobbies you haven't tried, heists already running and lobbies with more players, and skips hosts who kicked you this session or banned you. When a host refuses your join, it leaves and shows why instead of staying stuck in the lobby, and a failed join says why (full, gone, not allowed in, still in your previous lobby) instead of only 'Failed joining game'. Friend checks reuse a cached friends list instead of fetching the whole list for every lobby. Settings under Options > Mod Options > Matchmaking Fixes.",
+	"name" : "Lobby & Join Fixes",
+	"description" : "Fixes in the lobby search, quickplay and joining. Full lobbies are hidden (and joining one shows 'lobby full' instead of a failed join); this steps aside with BigLobby. Quickplay searches 200 lobbies instead of 30, only asks for lobbies it can use, prefers lobbies you haven't tried, heists already running and lobbies with more players, and skips hosts who kicked you this session or banned you. When a host refuses your join, it leaves and shows why instead of staying stuck in the lobby, and a failed join says why (full, gone, not allowed in, still in your previous lobby) instead of only 'Failed joining game'. Rejoining someone right after they left (host left, Recreate Lobby) no longer fails: the game cuts its connections half a second later, after its last packet went out, instead of while that packet is still queued. Friend checks reuse a cached friends list instead of fetching the whole list for every lobby. Settings under Options > Mod Options > Lobby & Join Fixes.",
 	"author" : "jpmercier",
-	"version" : "1.2.0",
+	"version" : "1.3.0",
 	"blt_version" : 2,
 	"color" : "0.4 0.7 1",
 	"hooks" : [
@@ -33,6 +33,18 @@
 		{
 			"hook_id" : "lib/network/matchmaking/networkmatchmakingsteam",
 			"script_path" : "lua/joins.lua"
+		},
+		{
+			"hook_id" : "lib/network/base/basenetworksession",
+			"script_path" : "lua/disconnect.lua"
+		},
+		{
+			"hook_id" : "lib/network/base/clientnetworksession",
+			"script_path" : "lua/disconnect.lua"
+		},
+		{
+			"hook_id" : "lib/network/base/networkmanager",
+			"script_path" : "lua/disconnect.lua"
 		},
 		{
 			"hook_id" : "lib/managers/menumanager",

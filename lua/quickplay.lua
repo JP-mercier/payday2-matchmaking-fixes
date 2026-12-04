@@ -18,7 +18,10 @@
 -- entries are removed from the saved settings.
 
 dofile(ModPath .. "lua/settings.lua")
-local MMF = MatchmakingFixes
+local LJF = LobbyJoinFixes
+if LJF.STEP_ASIDE then
+	return -- the old Matchmaking Fixes copy is running this session (see settings.lua)
+end
 local CNM = CrimeNetManager
 
 local function clean_saved_history(quickplay)
@@ -28,7 +31,7 @@ local function clean_saved_history(quickplay)
 		for i = n, 1, -1 do
 			table.remove(quickplay, i)
 		end
-		MMF.log("removed " .. n .. " old quickplay entries from the saved settings")
+		LJF.log("removed " .. n .. " old quickplay entries from the saved settings")
 	end
 end
 
@@ -43,12 +46,12 @@ local function show_not_found(stealth_hint)
 	})
 end
 
-if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
-	CNM._matchmaking_fixes = true
+if CNM and CNM.join_quick_play_game and not CNM._lobby_join_fixes then
+	CNM._lobby_join_fixes = true
 	local join_quick_play_game = CNM.join_quick_play_game
 
 	function CNM:join_quick_play_game(...)
-		if not MMF.BETTER_QUICKPLAY or IS_CONSOLE then
+		if not LJF.BETTER_QUICKPLAY or IS_CONSOLE then
 			return join_quick_play_game(self, ...)
 		end
 
@@ -63,8 +66,8 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 
 			local room_list = info.room_list or {}
 			local attribute_list = info.attribute_list or {}
-			local state = MMF.state()
-			local slots = MMF.open_slots()
+			local state = LJF.state()
+			local slots = LJF.open_slots()
 
 			local player_level = managers.experience:current_level()
 			local level_diff_min = self._global.quickplay.level_diff_min or tweak_data.quickplay.default_level_diff[1]
@@ -127,10 +130,10 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 				end
 
 				local players = numbers and tonumber(numbers[5]) or 0
-				if not skip and MMF.fixed_slots() and players >= slots then
+				if not skip and LJF.fixed_slots() and players >= slots then
 					skip = skip_for("full")
 				end
-				if not skip and MMF:is_avoided(room.room_id, room.owner_id) then
+				if not skip and LJF:is_avoided(room.room_id, room.owner_id) then
 					skip = skip_for("host kicked you")
 				end
 				if not skip and not mm:is_server_ok(false, room, attributes) then
@@ -156,7 +159,7 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 				end
 			end
 
-			local prefer = MMF.QUICKPLAY_PREFER
+			local prefer = LJF.QUICKPLAY_PREFER
 			local function state_rank(c)
 				if prefer == "heist" then
 					return c.in_lobby and 1 or 0
@@ -191,7 +194,7 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 			for i, r in ipairs(reasons) do
 				reasons[i] = r.n .. " " .. r.why
 			end
-			MMF.log(string.format("quickplay: %d lobbies returned, %d match (host level %d-%d%s); skipped: %s%s",
+			LJF.log(string.format("quickplay: %d lobbies returned, %d match (host level %d-%d%s); skipped: %s%s",
 				#room_list, #candidates, min_level, max_level, difficulty and (", " .. tostring(difficulty)) or "",
 				#reasons > 0 and table.concat(reasons, ", ") or "none",
 				pick and string.format("; joining %s (%s, %d/%d players%s)", pick.name, pick.in_lobby and "briefing" or "in heist", pick.players, slots, pick.tried > 0 and ", tried before" or "") or ""))
@@ -228,8 +231,8 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 		if min_host_level > 0 then
 			filters.owner_level = { key = "owner_level", value = min_host_level, comparision_type = "equalto_or_greater_than" }
 		end
-		if MMF.fixed_slots() then
-			filters.num_players = { key = "num_players", value = MMF.open_slots() - 1, comparision_type = "equalto_less_than" }
+		if LJF.fixed_slots() then
+			filters.num_players = { key = "num_players", value = LJF.open_slots() - 1, comparision_type = "equalto_less_than" }
 		end
 
 		local saved = {
@@ -238,18 +241,18 @@ if CNM and CNM.join_quick_play_game and not CNM._matchmaking_fixes then
 			mode = gs.gamemode_filter,
 			appropriate = gs.search_appropriate_jobs,
 		}
-		mm._lobby_return_count = math.max(saved.count or 30, MMF.QUICKPLAY_FETCH)
+		mm._lobby_return_count = math.max(saved.count or 30, LJF.QUICKPLAY_FETCH)
 		mm._lobby_filters = filters
 		gs.gamemode_filter = GamemodeStandard and GamemodeStandard.id or gs.gamemode_filter
 		gs.search_appropriate_jobs = false
-		MMF._quickplay_search = true -- other mods' search hooks (Stealth Heist Filter) stay out
+		LJF._quickplay_search = true -- other mods' search hooks (Stealth Heist Filter) stay out
 		-- Hold CrimeNet's 5 s refresh until the result is in (f puts it back), so it can't
 		-- take over the search callback.
 		self._refresh_server_t = Application:time() + 15
 
 		mm:search_lobby(nil, false)
 
-		MMF._quickplay_search = nil
+		LJF._quickplay_search = nil
 		mm._lobby_return_count = saved.count
 		mm._lobby_filters = saved.filters
 		gs.gamemode_filter = saved.mode

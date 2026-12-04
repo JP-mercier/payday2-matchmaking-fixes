@@ -9,7 +9,10 @@
 -- searched with == like vanilla does.
 
 dofile(ModPath .. "lua/settings.lua")
-local MMF = MatchmakingFixes
+local LJF = LobbyJoinFixes
+if LJF.STEP_ASIDE then
+	return -- the old Matchmaking Fixes copy is running this session (see settings.lua)
+end
 local NA = NetworkAccountSTEAM
 
 local clock = os.clock
@@ -42,7 +45,7 @@ local function report(t)
 		return
 	end
 	if cache.hits > 0 then
-		MMF.log(string.format("friends: %d friends, list fetched %d times in %ds (last fetch %.1f ms); %d friend checks used the kept list",
+		LJF.log(string.format("friends: %d friends, list fetched %d times in %ds (last fetch %.1f ms); %d friend checks used the kept list",
 			cache.count, cache.fetches, math.floor(t - cache.report_t), cache.fetch_ms, cache.hits))
 	end
 	cache.report_t = t
@@ -57,7 +60,7 @@ local function friends_by_id()
 	end
 
 	local t = now()
-	if cache.by_id and cache.t and t - cache.t < MMF.FRIENDS_CACHE_SECONDS and t >= cache.t then
+	if cache.by_id and cache.t and t - cache.t < LJF.FRIENDS_CACHE_SECONDS and t >= cache.t then
 		cache.hits = cache.hits + 1
 		report(t)
 		return cache.by_id
@@ -85,7 +88,7 @@ local function friends_by_id()
 	cache.fetches = cache.fetches + 1
 	if not cache.first_logged then
 		cache.first_logged = true
-		MMF.log(string.format("friends: %d friends, list fetched in %.1f ms; kept for %ds", count, cache.fetch_ms, MMF.FRIENDS_CACHE_SECONDS))
+		LJF.log(string.format("friends: %d friends, list fetched in %.1f ms; kept for %ds", count, cache.fetch_ms, LJF.FRIENDS_CACHE_SECONDS))
 	end
 	report(t)
 	return by_id
@@ -107,12 +110,12 @@ local function find_friend(player_id)
 	end
 end
 
-if NA and not NA._matchmaking_fixes then
-	NA._matchmaking_fixes = true
+if NA and not NA._lobby_join_fixes then
+	NA._lobby_join_fixes = true
 
 	local is_player_friend = NA.is_player_friend
 	function NA:is_player_friend(player_id, ...)
-		if not MMF.FRIENDS_CACHE then
+		if not LJF.FRIENDS_CACHE then
 			return is_player_friend(self, player_id, ...)
 		end
 		if find_friend(player_id) then
@@ -124,7 +127,7 @@ if NA and not NA._matchmaking_fixes then
 
 	local get_friend_user = NA.get_friend_user
 	function NA:get_friend_user(player_id, ...)
-		if not MMF.FRIENDS_CACHE then
+		if not LJF.FRIENDS_CACHE then
 			return get_friend_user(self, player_id, ...)
 		end
 		return find_friend(player_id)
